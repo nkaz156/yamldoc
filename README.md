@@ -7,36 +7,66 @@ Good software documentation is so nice, and writing it is one of my favorite way
 ## Goals:
 - Parse YAML comments to describe what that YAML does
 - Manage Markdown pages as manually or automatically as the user wants.
-  - Basic markdown pages: Static Markdown pages that the YamlDoc engine doesn't touch. Can still contain an index/header with ordering weight.
-  - Templated pages: Markdown pages using a templating engine (Probably go templates) to dynamically configure page content based off of code comments. `.tpl.md` extension? 
-  - Fully auto-generated pages: pages generated entirely from code comments.
+  - Basic markdown pages: Static Markdown pages whose content YamlDoc never modifies. Can still contain a header (the YAML block between `---` lines at the top of the file) with an ordering weight.
+  - Templated pages: Markdown pages using a templating engine to dynamically configure page content based off of YAML comments. Open: the templating engine (probably Go templates) and the file extension (`.tpl.md`?).
+  - Fully auto-generated pages: pages generated entirely from YAML comments. They still get a page file, but it can be just a stub.
 - All three types can appear side-by-side in the generated docs directory
-- Automatic generation of zensical nav based on markdown headers - ordering by weight, where lower is closer to the top/left
-  - if using in full-auto mode, use comment-based weights, if by markdown file, use the file's header
+- Nav maintained by YamlDoc as an explicit nav, generated from the page files - ordering by weight, where lower is closer to the top/left
 - Allow arbitrary docs engine specific markdown - e.g. notices, warnings, etc., configured under custom names in a `.toml` config file
 - Development mode, which refreshes the generated markdown based off of changes to the input (comments or templates). To accompany zensical/docusaurus preview server.
 
+## Pages:
+Every page on the site has its own Markdown file in the input directory, even if it's just a stub or only has a header. A page exists because its file exists, so two pages can't end up with the same name the way names defined only in comments could.
+- Namespace: a page's path with `.` in place of `/`, e.g. `operations/bootstrap/talos.md` is `operations.bootstrap.talos`. YAML comments use namespaces to say which page and section they belong to.
+- Header: the page's title and weight live here and nowhere else.
+- Page weight (optional): where the page sits in the nav. If left blank, pages are sorted alphabetically. Open: by file name or by title.
+- Generated content: sections generated from YAML comments go after any hand-written content on the page. On templated pages, the template selects where they go.
+- Stubs: YamlDoc can offer to create a stub when a comment points at a page that doesn't exist yet. It shouldn't do so silently, because a page that was moved would be recreated at its old path. It also must not create pages for section headings, so there needs to be a way to choose which part of a namespace gets a file. Open.
+- Moving a page: the namespaces in the YAML comments that point at it need updating, and YamlDoc can list every broken reference. Open idea: a Zed plugin to automate refactors like this, or an existing tool that already does it.
+
 ## Comment structure:
-### Heritable per yaml file:
-Yaml file refers to a section separated by `---` if one exists, or a unique file. If the comment is placed above the first `---`, it applies to everything in the document, but can be overridden by a YAML section if that section containes a duplicated key
+### Namespaces:
+A YAML comment attaches to a page or a section by namespace. The page is the longest prefix of the namespace that has a page file, and the rest of the namespace names a section on that page.
+- `operations.bootstrap.talos` is the page `operations/bootstrap/talos.md`.
+- `operations.bootstrap.talos.installation` is the section `installation` on that page.
+- The part of the namespace below the page sets the heading level in the rendered output: `installation` renders as a level 2 heading, and each further segment nests one level deeper.
+- `talos` can be a section and a page at the same time: it's a section when a comment adds it to the page `operations.bootstrap`, and a page when `operations/bootstrap/talos.md` exists.
+### Per yaml document:
+A yaml document is the part of a file between `---` markers, or the whole file if there are none. A comment placed above the first `---` applies to every document in the file, and a document's own comment can override it for any key it repeats.
 - Required:
-  - page title
-  - page parent
-- Optional:
-  - page weight (may be defined in MD file header, or if left blank, sorted alphabetically)
+  - namespace: what this document's comments attach to, e.g. `operations.bootstrap.talos`
 ### Per section:
 Can be on one or as many lines as needed
 - section title
-- heading level (corresponding with MD)
-- section weight (optional): determines where on the page this appears. Manual inclusion via templates might be better for flow but I want this in there for full laziness
+- namespace: the section's namespace, e.g. `operations.bootstrap.talos.installation`
+- section weight (optional): determines where on the page this appears. Manual inclusion via templates might be better for flow but I want this in there for full laziness. Open: how sections without a weight are ordered.
 - body
 
 ## Nav and weights
-This is intended to reduce the need to manually configure zensible navigation to get a well-flowing site.
+This is intended to reduce the need to manually configure zensical navigation to get a well-flowing site.
+YamlDoc maintains an explicit nav, generated from the page files: folders become sections, page files become pages, and the weight in each page's header sets the order. Using the `mkdocs-nav-weight` plugin for ordering was considered as an alternative. I'd only go that route after auditing it, forking it, and setting up renovate to keep the supply chain patched.
+Open: where YamlDoc writes the nav.
 ### Example:
-For my kubernetes cluster documentation site, I have a top/horizontal nav bar which delineates pages that relate to cluster architecture (e.g. apps, cluster config, anything GitOps or IaC) and another relating to operations (Bootstrap tasks, clearing stuck namespaces, etc.). Each has a sidebar made up of pages and folders containg topics grouped by similarity.
+For my kubernetes cluster documentation site, I have a top/horizontal nav bar which delineates pages that relate to cluster architecture (e.g. apps, cluster config, anything GitOps or IaC) and another relating to operations (Bootstrap tasks, clearing stuck namespaces, etc.). Each has a sidebar made up of pages and folders containing topics grouped by similarity.
+
+In the input directory, that layout is the folder structure of the page files:
+
+```
+docs-src/
+  index.md
+  architecture/
+    apps.md
+    cluster-config.md
+  operations/
+    bootstrap/
+      talos.md              stub: header only, content generated from comments
+    stuck-namespaces.md     hand-written, no comments point at it
+```
 
 ## directory structure:
 - Source directory: the YAML directory to scour for comments. String or list of strings, which can be a path or a regex.
-- Input directory (optional): use if using static or templated markdown files, configurable in the toml file
-- Output directory: Where the generated markdown goes
+- Input directory: where the page files live, including stubs. Configurable in the toml file
+- Output directory: Where the generated markdown goes, with the same folder structure as the input directory
+
+## Comment syntax
+To be determined
