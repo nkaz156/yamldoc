@@ -43,9 +43,8 @@ Can be on one or as many lines as needed
 - body
 
 ## Nav and weights
-This is intended to reduce the need to manually configure zensical navigation to get a well-flowing site.
-YamlDoc maintains an explicit nav, generated from the page files: folders become sections, page files become pages, and the weight in each page's header sets the order. Using the `mkdocs-nav-weight` plugin for ordering was considered as an alternative. I'd only go that route after auditing it, forking it, and setting up renovate to keep the supply chain patched.
-Open: where YamlDoc writes the nav.
+This is intended to eliminate the need to manually configure zensical navigation to get a well-flowing site.
+YamlDoc maintains an explicit nav, generated from the page files: folders become sections, page files become pages, and the weight in each page's header sets the order. Zensical `mkdocs-nav-weight` plugin is a native rewrite of [shu307/mkdocs-nav-weight](https://github.com/shu307/mkdocs-nav-weight); it handles page weights, while namespace-level comments determine the order in which auto-generated sections appear on the page.
 ### Example:
 For my kubernetes cluster documentation site, I have a top/horizontal nav bar which delineates pages that relate to cluster architecture (e.g. apps, cluster config, anything GitOps or IaC) and another relating to operations (Bootstrap tasks, clearing stuck namespaces, etc.). Each has a sidebar made up of pages and folders containing topics grouped by similarity.
 
@@ -62,6 +61,8 @@ docs-src/
       talos.md              stub: header only, content generated from comments
     stuck-namespaces.md     hand-written, no comments point at it
 ```
+
+If I want to include information on how I bootstrap talos (defined in `topf.yaml`, I can just make a comment in `topf.yaml` explaining the process)
 
 ## directory structure:
 - Source directory: the YAML directory to scour for comments. String or list of strings, which can be a path or a regex.
