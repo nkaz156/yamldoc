@@ -1,5 +1,5 @@
 # YamlDoc
-This is a CLI tool to generate markdown documentation from YAML files. I'm writing it because currently nothing like this exists, and I want a way to document my kubernetes homelab. It's roughly inspired by doxygen and tailored to output zensical or docusaurus ready markdown (docusaurus compatibility is a roadmap item).
+This is a CLI tool to generate markdown documentation from YAML files. I'm writing it because currently nothing like this exists, and I want a way to document my kubernetes homelab. It's roughly inspired by doxygen and tailored to output zensical or docusaurus ready markdown (docusaurus compatibility is a roadmap item). The implementation plan is in [PLAN.md](PLAN.md).
 
 ## Why?
 Good software documentation is great, and writing it is one of my favorite ways to learn about what I'm doing. If I can clearly explain why I'm doing something and how I'm doing it, it has a place in my code; if not, I need to learn more about it. In making the decision to build my homelab on K8s, and Talos specifically, I chose declarative solutions wherever I could, but I couldn't find a way to do this for documentation.
@@ -8,10 +8,10 @@ Good software documentation is great, and writing it is one of my favorite ways 
 - Parse YAML comments to describe what that YAML does
 - Manage Markdown pages as manually or automatically as the user wants.
   - Basic markdown pages: Static Markdown pages whose content YamlDoc never modifies. Can still contain a header (the YAML block between `---` lines at the top of the file) with an ordering weight.
-  - Templated pages: Markdown pages using a templating engine to dynamically configure page content based off of YAML comments. Open: the templating engine (probably Go templates) and the file extension (`.tpl.md`?).
+  - Templated pages: Markdown pages using Go templates to dynamically configure page content based off of YAML comments, with the file extension `.tpl.md`.
   - Fully auto-generated pages: pages generated entirely from YAML comments. They still get a page file, but it can be just a stub.
 - All three types can appear side-by-side in the generated docs directory
-- Nav maintained by YamlDoc as an explicit nav, generated from the page files - ordering by weight, where lower is closer to the top/left
+- Nav generated from the folder structure of the page files - ordering by weight, where lower is closer to the top/left. YamlDoc writes no nav file
 - Allow arbitrary docs engine specific markdown - e.g. notices, warnings, etc., configured under custom names in a `.toml` config file
 - Development mode, which refreshes the generated markdown based off of changes to the input (comments or templates). To accompany zensical/docusaurus preview server.
 
@@ -19,9 +19,9 @@ Good software documentation is great, and writing it is one of my favorite ways 
 Every page on the site has its own Markdown file in the input directory, even if it's just a stub or only has a header. A page exists because its file exists, so two pages can't end up with the same name the way names defined only in comments could.
 - Namespace: a page's path with `.` in place of `/`, e.g. `operations/bootstrap/talos.md` is `operations.bootstrap.talos`. YAML comments use namespaces to say which page and section they belong to.
 - Header: the page's title and weight live here and nowhere else.
-- Page weight (optional): where the page sits in the nav. If left blank, pages are sorted alphabetically. Open: by file name or by title.
+- Page weight (optional): where the page sits in the nav. If left blank, the page gets the nav plugin's default weight.
 - Generated content: sections generated from YAML comments go after any hand-written content on the page. On templated pages, the template selects where they go.
-- Stubs: YamlDoc can offer to create a stub when a comment points at a page that doesn't exist yet. It shouldn't do so silently, because a page that was moved would be recreated at its old path. It also must not create pages for section headings, so there needs to be a way to choose which part of a namespace gets a file. Open.
+- Stubs: YamlDoc can offer to create a stub when a comment points at a page that doesn't exist yet. It shouldn't do so silently, because a page that was moved would be recreated at its old path. It also must not create pages for section headings, so there needs to be a way to choose which part of a namespace gets a file. Plan: `yamldoc stub` lists every unresolved namespace with its candidate paths and asks which one to create.
 - Moving a page: the namespaces in the YAML comments that point at it need updating, and YamlDoc can list every broken reference. Open idea: a Zed plugin to automate refactors like this, or an existing tool that already does it.
 
 ## Comment structure:
@@ -37,14 +37,14 @@ A yaml document is the part of a file between `---` markers, or the whole file i
   - namespace: what this document's comments attach to, e.g. `operations.bootstrap.talos`
 ### Per section:
 Can be on one or as many lines as needed
-- section title
+- section title: comes from the last part of the name, converted from kebab-case or snake_case to title case (`stuck-namespaces` becomes `Stuck Namespaces`). `title=` overrides it
 - namespace: the section's namespace, e.g. `operations.bootstrap.talos.installation`
-- section weight (optional): determines where on the page this appears. Manual inclusion via templates might be better for flow but I want this in there for full laziness. Open: how sections without a weight are ordered.
+- section weight (optional): determines where on the page this appears. Manual inclusion via templates might be better for flow but I want this in there for full laziness. Sections without a weight come after the weighted ones, in the order they first appear.
 - body
 
 ## Nav and weights
 This is intended to eliminate the need to manually configure zensical navigation to get a well-flowing site.
-YamlDoc maintains an explicit nav, generated from the page files: folders become sections, page files become pages, and the weight in each page's header sets the order. Zensical `mkdocs-nav-weight` plugin is a native rewrite of [shu307/mkdocs-nav-weight](https://github.com/shu307/mkdocs-nav-weight); it handles page weights, while namespace-level comments determine the order in which auto-generated sections appear on the page.
+Zensical builds the nav from the folder structure of the page files: folders become sections, page files become pages, and the weight in each page's header sets the order. Zensical's `mkdocs-nav-weight` plugin is a native rewrite of [shu307/mkdocs-nav-weight](https://github.com/shu307/mkdocs-nav-weight); it handles page weights, while namespace-level comments determine the order in which auto-generated sections appear on the page.
 ### Example:
 For my kubernetes cluster documentation site, I have a top/horizontal nav bar which delineates pages that relate to cluster architecture (e.g. apps, cluster config, anything GitOps or IaC) and another relating to operations (Bootstrap tasks, clearing stuck namespaces, etc.). Each has a sidebar made up of pages and folders containing topics grouped by similarity.
 
@@ -65,12 +65,12 @@ docs-src/
 If I want to include information on how I bootstrap talos (defined in `topf.yaml`, I can just make a comment in `topf.yaml` explaining the process)
 
 ## Directory structure:
-- Source directory: the YAML directory to scour for comments. String or list of strings, which can be a path or a regex.
-- Input directory: where the page files live, including stubs. Configurable in the toml file
+- Source directory: the YAML directory to scour for comments. String or list of strings, which can be a path or a glob.
+- Input directory: where the page files live, including stubs. Configurable in `yamldoc.toml`
 - Output directory: Where the generated markdown goes, with the same folder structure as the input directory
 
 ## Comment syntax
-A marker line opens a block, the consecutive `#` lines after it are the body (arbitrary markdown), and the block ends when the comments do.
+A marker opens a block, the consecutive `#` lines after it are the body (arbitrary markdown, blank lines included), and the YAML directly below is attached to it. A marker is a run of consecutive `#yamldoc: ` lines, and its entries (the name, `weight=`, `title=`) can sit on any of them.
 
 ```yaml
 #yamldoc: operations.bootstrap.talos
@@ -118,12 +118,12 @@ workerCert: def456
 - Start/end markers: for a range that doesn't line up with one YAML node, such as two items in a list.
 - Table output: a marker above a mapping could render its children as a table, using each child's line comment as the description.
 
-### Open choices
-| Choice | Options | Notes |
-| --- | --- | --- |
-| Marker spelling | `#yamldoc: ` on marker lines and a trailing `#yamldoc: ` on a YAML line, or something shorter | What the examples use is a placeholder |
-| Included YAML by default | Include the YAML below each block unless the marker says otherwise, or include it only where a placeholder is present | Leaning toward include by default, since showing the line being described is the common case. The example above assumes it |
-| Headings inside a body | Pass them through as written, or require every heading to come from a section name | Requiring names keeps the page outline consistent with the namespaces |
-| Blank lines | End a block at a blank line, or allow blank lines inside a block | If a blank line ends the block, a paragraph break needs a bare `#` line |
-| Where a line-end tag's text goes | The section of the most recent block in the document, or the document's namespace | The first option makes a tag depend on what came before it |
-| How comments are read | Parse the YAML, or scan lines | A `#` line inside a `\|` block is content, not a comment, so markers must only be recognized outside block scalars and quoted strings |
+### Decisions
+| Choice | Decision |
+| --- | --- |
+| Marker spelling | `#yamldoc: ` on marker lines and a trailing `#yamldoc: ` on a YAML line. The name can be changed in the config file |
+| Included YAML by default | Include the YAML below each block unless the marker says `noyaml` |
+| Headings inside a body | Not allowed: every heading comes from a section name, which keeps the page outline consistent with the namespaces |
+| Blank lines | Allowed inside a block |
+| Where a line-end tag's text goes | The section of the most recent block in the document |
+| How comments are read | Both: a line scanner finds markers, and the YAML parser validates the file and supplies key paths. A `#` line inside a `\|` block is content, not a comment |
