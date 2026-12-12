@@ -64,10 +64,66 @@ docs-src/
 
 If I want to include information on how I bootstrap talos (defined in `topf.yaml`, I can just make a comment in `topf.yaml` explaining the process)
 
-## directory structure:
+## Directory structure:
 - Source directory: the YAML directory to scour for comments. String or list of strings, which can be a path or a regex.
 - Input directory: where the page files live, including stubs. Configurable in the toml file
 - Output directory: Where the generated markdown goes, with the same folder structure as the input directory
 
 ## Comment syntax
-To be determined
+A marker line opens a block, the consecutive `#` lines after it are the body (arbitrary markdown), and the block ends when the comments do.
+
+```yaml
+#yamldoc: operations.bootstrap.talos
+---
+#yamldoc: installation weight=10
+# The control plane is bootstrapped first. Workers
+# join it later using the token below.
+bootstrapToken: abc123
+#yamldoc: joining
+# Workers wait for this certificate before they join.
+workerCert: def456
+```
+
+This renders on the `operations/bootstrap/talos` page as:
+
+````markdown
+## Installation
+
+The control plane is bootstrapped first. Workers join it later using the token below.
+
+```yaml
+bootstrapToken: abc123
+```
+
+## Joining
+
+Workers wait for this certificate before they join.
+
+```yaml
+workerCert: def456
+```
+````
+
+- Scope: a marker directly above `---` sets what the document after it attaches to. Above the first `---`, it applies to every document in the file.
+- Section name: `installation` is relative to that namespace. The section title comes from the last part of the name, and each further part nests one heading level deeper, so `installation.nodes` becomes a level 3 heading. A later block with the same name appends to the same section.
+- Attached YAML: a block attaches to the YAML directly below it. A block above `name:` includes one pair, and a block above `spec:` includes everything under it. A placeholder on its own line in the body moves that YAML earlier or between paragraphs.
+- Line-end tags: 
+  ```yaml
+  spec:
+    values:
+      l2announcements:
+        enabled: true #yamldoc: Enables L2 announcement
+  ```
+  `enabled: true #yamldoc: Enables L2 announcements` documents that one pair, with the rest of the line as its body. In the docs the key is fully qualified, e.g. `spec.values.l2announcements.enabled: true` rather than `enabled: true`.
+- Start/end markers: for a range that doesn't line up with one YAML node, such as two items in a list.
+- Table output: a marker above a mapping could render its children as a table, using each child's line comment as the description.
+
+### Open choices
+| Choice | Options | Notes |
+| --- | --- | --- |
+| Marker spelling | `#yamldoc: ` on marker lines and a trailing `#yamldoc: ` on a YAML line, or something shorter | What the examples use is a placeholder |
+| Included YAML by default | Include the YAML below each block unless the marker says otherwise, or include it only where a placeholder is present | Leaning toward include by default, since showing the line being described is the common case. The example above assumes it |
+| Headings inside a body | Pass them through as written, or require every heading to come from a section name | Requiring names keeps the page outline consistent with the namespaces |
+| Blank lines | End a block at a blank line, or allow blank lines inside a block | If a blank line ends the block, a paragraph break needs a bare `#` line |
+| Where a line-end tag's text goes | The section of the most recent block in the document, or the document's namespace | The first option makes a tag depend on what came before it |
+| How comments are read | Parse the YAML, or scan lines | A `#` line inside a `\|` block is content, not a comment, so markers must only be recognized outside block scalars and quoted strings |
