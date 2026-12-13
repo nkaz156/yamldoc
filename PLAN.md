@@ -24,9 +24,9 @@ The output directory is a Zensical `docs_dir` (by default `docs`). Pages keep th
 | Nav | Weights in page headers, no nav file | The output folder structure mirrors the input folder structure. Ordering needs `[project.plugins.mkdocs-nav-weight]` in `zensical.toml`. |
 | Plan location | `PLAN.md` at the repo root | This file. |
 
-### The README's comment syntax decisions
+### Comment syntax decisions
 
-The README's *Decisions* table settles these six choices. This table keeps the reasons, which the README leaves out.
+These six choices about the comment syntax are settled. The README describes the syntax and links here for the details; this table keeps the decisions and the reasons.
 
 | Choice | Decision | Why |
 | --- | --- | --- |
@@ -68,13 +68,14 @@ A **marker line** is a comment line that starts with the marker, `#yamldoc: `. A
 ```
 marker       := marker_line+
 marker_line  := "#yamldoc:" SP text
+placeholder  := "#yamldoc:"                    ; no text, never part of a marker (see Blocks)
 entries      := the text of every marker line, joined with single spaces
 name         := segment ("." segment)*
 segment      := [A-Za-z0-9_-]+
 option       := "weight=" INT | "title=" quoted-string | "noyaml" | "table" | "begin"
 ```
 
-The entries can be spread over the marker lines in any order. Exactly one of them is the name and the rest are options, so a new option follows the same rule. A blank line, a plain comment or a line of YAML ends the group.
+The entries can be spread over the marker lines in any order. Exactly one of them is the name and the rest are options, so a new option follows the same rule. A blank line, a plain comment, a marker line with no text or a line of YAML ends the group.
 
 These two markers are the same:
 
@@ -112,8 +113,9 @@ A block is a marker, its body, and the YAML attached to it:
 bootstrapToken: abc123                             3. attached YAML
 ```
 
-- **Body**: every comment line after the marker that is not a marker line, up to the first content line. Each line loses its leading `#` and one space. Lines join into paragraphs, and a blank line ends a paragraph.
+- **Body**: every comment line after the marker that is neither a marker line nor a placeholder, up to the first content line. Each line loses its leading `#` and one space. Lines join into paragraphs, and a blank line ends a paragraph.
 - **Attached YAML**: starts at the first content line after the body. It ends where the comment lines directly above the next block's marker begin, or at the end of the document. A marker inside the YAML below therefore ends the YAML of the block above, which keeps the inner marker out of the outer block's code sample. The YAML is shown with its leading indentation removed, so a block above `spec:` shows `spec:` at the left edge.
+- **Placeholder**: a marker line with no text inside a body renders the attached YAML at that spot instead of after the body, so the YAML can sit between paragraphs. It chooses only where the YAML is rendered: it never moves YAML in the source, and section and page order stay with the weights. A second placeholder in a block is an error.
 - **No YAML**: a block whose document ends before any content line has no attached YAML. `noyaml` leaves the YAML out on purpose.
 - **Ranges**: `begin` attaches everything up to the matching `#yamldoc: end`, for ranges that are not one YAML node, such as two items in a list.
 
@@ -320,6 +322,7 @@ Exit: a golden test turns the README's example YAML and a stub page into the REA
 - [ ] Multi-document files: a marker above a later `---`, the file-level default, and the error for a document with no namespace
 - [ ] Line-end tags: key paths through `internal/yamlx`, rendering, placement by section
 - [ ] `begin` ranges and `noyaml`
+- [ ] The placeholder: a marker line with no text renders the attached YAML at that point in the body
 - [ ] The config file, several sources with globs, excludes
 - [ ] `yamldoc check`, and a diagnostic for invalid YAML
 

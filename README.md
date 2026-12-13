@@ -39,7 +39,7 @@ A yaml document is the part of a file between `---` markers, or the whole file i
 Can be on one or as many lines as needed
 - section title: comes from the last part of the name, converted from kebab-case or snake_case to title case (`stuck-namespaces` becomes `Stuck Namespaces`). `title=` overrides it
 - namespace: the section's namespace, e.g. `operations.bootstrap.talos.installation`
-- section weight (optional): determines where on the page this appears. Manual inclusion via templates might be better for flow but I want this in there for full laziness. Sections without a weight come after the weighted ones, in the order they first appear.
+- section weight (optional): determines where on the page this appears. Manual inclusion via templates might be better for flow but I want this in there for full laziness. Sections without a weight get the default weight, 100 (configurable in `yamldoc.toml`), and sort by it like any other weight; ties keep the order they first appear.
 - body
 
 ## Nav and weights
@@ -106,7 +106,7 @@ workerCert: def456
 
 - Scope: a marker directly above `---` sets what the document after it attaches to. Above the first `---`, it applies to every document in the file.
 - Section name: `installation` is relative to that namespace. The section title comes from the last part of the name, and each further part nests one heading level deeper, so `installation.nodes` becomes a level 3 heading. A later block with the same name appends to the same section.
-- Attached YAML: a block attaches to the YAML directly below it. A block above `name:` includes one pair, and a block above `spec:` includes everything under it. A placeholder on its own line in the body moves that YAML earlier or between paragraphs.
+- Attached YAML: a block attaches to the YAML directly below it. A block above `name:` includes one pair, and a block above `spec:` includes everything under it. The YAML renders after the body, but a `#yamldoc:` line with nothing after it, on its own line in the body, is a placeholder that renders the YAML at that spot, so it can sit between paragraphs. The placeholder only chooses where the YAML appears on the page: it never moves YAML in the source files, and section and page order still come from the weights.
 - Line-end tags: 
   ```yaml
   spec:
@@ -117,13 +117,3 @@ workerCert: def456
   `enabled: true #yamldoc: Enables L2 announcements` documents that one pair, with the rest of the line as its body. In the docs the key is fully qualified, e.g. `spec.values.l2announcements.enabled: true` rather than `enabled: true`.
 - Start/end markers: for a range that doesn't line up with one YAML node, such as two items in a list.
 - Table output: a marker above a mapping could render its children as a table, using each child's line comment as the description.
-
-### Decisions
-| Choice | Decision |
-| --- | --- |
-| Marker spelling | `#yamldoc: ` on marker lines and a trailing `#yamldoc: ` on a YAML line. The name can be changed in the config file |
-| Included YAML by default | Include the YAML below each block unless the marker says `noyaml` |
-| Headings inside a body | Not allowed: every heading comes from a section name, which keeps the page outline consistent with the namespaces |
-| Blank lines | Allowed inside a block |
-| Where a line-end tag's text goes | The section of the most recent block in the document |
-| How comments are read | Both: a line scanner finds markers, and the YAML parser validates the file and supplies key paths. A `#` line inside a `\|` block is content, not a comment |
