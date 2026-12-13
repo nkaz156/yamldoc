@@ -70,16 +70,16 @@ If I want to include information on how I bootstrap talos (defined in `topf.yaml
 - Output directory: Where the generated markdown goes, with the same folder structure as the input directory
 
 ## Comment syntax
-A marker opens a block, the consecutive `#` lines after it are the body (arbitrary markdown, blank lines included), and the YAML directly below is attached to it. A marker is a run of consecutive `#yamldoc: ` lines, and its entries (the name, `weight=`, `title=`) can sit on any of them.
+A marker opens a block, the consecutive `#` lines after it are the body (arbitrary markdown, blank lines included), and the YAML directly below is attached to it. A marker is a run of consecutive `# yamldoc: ` lines, and its entries (the name, `weight=`, `title=`) can sit on any of them.
 
 ```yaml
-#yamldoc: operations.bootstrap.talos
+# yamldoc: operations.bootstrap.talos
 ---
-#yamldoc: installation weight=10
+# yamldoc: installation weight=10
 # The control plane is bootstrapped first. Workers
 # join it later using the token below.
 bootstrapToken: abc123
-#yamldoc: joining
+# yamldoc: joining
 # Workers wait for this certificate before they join.
 workerCert: def456
 ```
@@ -106,14 +106,14 @@ workerCert: def456
 
 - Scope: a marker directly above `---` sets what the document after it attaches to. Above the first `---`, it applies to every document in the file.
 - Section name: `installation` is relative to that namespace. The section title comes from the last part of the name, and each further part nests one heading level deeper, so `installation.nodes` becomes a level 3 heading. A later block with the same name appends to the same section.
-- Attached YAML: a block attaches to the YAML directly below it. A block above `name:` includes one pair, and a block above `spec:` includes everything under it. The YAML renders after the body, but a `#yamldoc:` line with nothing after it, on its own line in the body, is a placeholder that renders the YAML at that spot, so it can sit between paragraphs. The placeholder only chooses where the YAML appears on the page: it never moves YAML in the source files, and section and page order still come from the weights.
+- Attached YAML: a block attaches to the YAML directly below it. A block above `name:` includes one pair, and a block above `spec:` includes everything under it. The YAML renders after the body, but a `# yamldoc: placeholder` line on its own in the body renders the YAML at that spot, so it can sit between paragraphs. `placeholder` is a reserved word, and the placeholder only chooses where the YAML appears on the page: it never moves YAML in the source files, and section and page order still come from the weights.
 - Line-end tags: 
   ```yaml
   spec:
     values:
       l2announcements:
-        enabled: true #yamldoc: Enables L2 announcement
+        enabled: true # yamldoc: Enables L2 announcement
   ```
-  `enabled: true #yamldoc: Enables L2 announcements` documents that one pair, with the rest of the line as its body. In the docs the key is fully qualified, e.g. `spec.values.l2announcements.enabled: true` rather than `enabled: true`.
+  `enabled: true # yamldoc: Enables L2 announcements` documents that one pair, with the rest of the line as its body. In the docs the key is fully qualified, e.g. `spec.values.l2announcements.enabled: true` rather than `enabled: true`.
 - Start/end markers: for a range that doesn't line up with one YAML node, such as two items in a list.
 - Table output: a marker above a mapping could render its children as a table, using each child's line comment as the description.

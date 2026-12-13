@@ -8,7 +8,7 @@ The decisions in section 1 were reviewed on 2026-12-12. The boxes are there to b
 
 `yamldoc` is a Go CLI that turns comments in YAML files into Markdown documentation:
 
-1. **Scan** the YAML sources for `#yamldoc:` comment blocks.
+1. **Scan** the YAML sources for `# yamldoc:` comment blocks.
 2. **Resolve** each block's namespace against the page files in an input directory. The longest namespace prefix that has a page file selects the page, and the rest of the namespace names a section on that page.
 3. **Write** an output tree that mirrors the input tree. Pages gain the sections generated from comments, and every other file is copied unchanged.
 
@@ -30,7 +30,7 @@ These six choices about the comment syntax are settled. The README describes the
 
 | Choice | Decision | Why |
 | --- | --- | --- |
-| Marker spelling | Keep `#yamldoc: ` and allow a different marker name in the config file | A namespaced marker cannot collide with ordinary comments. The config option leaves room to change the spelling later without a second syntax. |
+| Marker spelling | Canonical `# yamldoc: `, with the space after `#`; the config file can change the name | A namespaced marker cannot collide with ordinary comments. The scanner also takes `#yamldoc:` without the space, so a typo still parses: the linter warns on it and the formatter adds the space (M5, M6). |
 | Included YAML by default | Include the attached YAML unless the marker says `noyaml` | Showing the lines being described is the common case. |
 | Headings inside a body | Not allowed. It is an error that points at section names | Every heading then comes from a namespace, so the page outline, the anchors and the namespaces agree. A deeper heading is a longer name, such as `installation.nodes`. |
 | Blank lines | Allowed inside a body | A blank line is the natural paragraph break. If a blank line ended the block, a blank line between the body and the YAML would silently drop the YAML from the docs. |
@@ -63,30 +63,35 @@ The README describes the syntax informally. This is the precise version the code
 
 ### Markers
 
-A **marker line** is a comment line that starts with the marker, `#yamldoc: `. A **marker** is a contiguous group of marker lines, with nothing between them.
+A **marker line** is a comment line that starts with the marker, `# yamldoc: `. A **marker** is a contiguous group of marker lines, with nothing between them.
 
 ```
 marker       := marker_line+
-marker_line  := "#yamldoc:" SP text
-placeholder  := "#yamldoc:"                    ; no text, never part of a marker (see Blocks)
+marker_line  := marker_head ":" SP text
+placeholder  := marker_head ":" SP "placeholder"   ; restricted keyword, never part of a marker (see Blocks)
+marker_head  := "# yamldoc" | "#yamldoc"          ; the no-space form parses, but the linter warns and the formatter fixes it
 entries      := the text of every marker line, joined with single spaces
 name         := segment ("." segment)*
 segment      := [A-Za-z0-9_-]+
 option       := "weight=" INT | "title=" quoted-string | "noyaml" | "table" | "begin"
 ```
 
-The entries can be spread over the marker lines in any order. Exactly one of them is the name and the rest are options, so a new option follows the same rule. A blank line, a plain comment, a marker line with no text or a line of YAML ends the group.
+`SP` is a single space and `text` is the rest of the line: the entries.
+
+The entries can be spread over the marker lines in any order. Exactly one of them is the name and the rest are options, so a new option follows the same rule. A blank line, a plain comment, a placeholder or a line of YAML ends the group.
+
+The scanner also accepts `#yamldoc:` without the space. A `yamldoc` comment with no colon at all, such as `# yamldoc cilium`, is a malformed marker. The missing space is a lint warning; the missing colon is an error for `build` and `check` and a warning under `watch`, where lines are half-typed. `yamldoc fmt` fixes both (M5, M6).
 
 These two markers are the same:
 
 ```yaml
-#yamldoc: stuck-namespaces weight=10 title="Stuck Namespaces"
+# yamldoc: stuck-namespaces weight=10 title="Stuck Namespaces"
 ```
 
 ```yaml
-#yamldoc: stuck-namespaces
-#yamldoc: weight=10
-#yamldoc: title="Stuck Namespaces"
+# yamldoc: stuck-namespaces
+# yamldoc: weight=10
+# yamldoc: title="Stuck Namespaces"
 ```
 
 A quoted value may continue onto the next marker line.
@@ -95,9 +100,9 @@ There are three kinds of marker, told apart by position:
 
 | Kind | Position | Meaning |
 | --- | --- | --- |
-| Document marker | A marker directly above a `---` line. In a file with no `---`, the first marker in the file | Sets the namespace that the document's blocks attach to. A marker above the *first* `---` is also the default for later documents that have no marker of their own. |
-| Block marker | Anywhere else inside a document | Opens a block. `name` is relative to the document's namespace. `end` is reserved and closes a `begin` range. |
-| Line-end tag | After YAML on a line that has content: `enabled: true #yamldoc: Enables L2 announcements` | Documents that one line. The rest of the line is its body. |
+| Document marker | A marker directly above a `---` line. In a file with no `---`, the first marker in the file | Sets the namespace that the document's blocks attach to. Its name is fully qualified. A marker above the *first* `---` is also the default for later documents that have no marker of their own. |
+| Block marker | Anywhere else inside a document | Opens a block. `name` is relative to the document's namespace, or fully qualified when it starts with it (see Namespaces). `end` is reserved and closes a `begin` range. |
+| Line-end tag | After YAML on a line that has content: `enabled: true # yamldoc: Enables L2 announcements` | Documents that one line. The rest of the line is its body. |
 
 A document marker takes no options and no body. A plain comment line directly below it is an error that points to a block marker.
 
@@ -106,8 +111,8 @@ A document marker takes no options and no body. A plain comment line directly be
 A block is a marker, its body, and the YAML attached to it:
 
 ```yaml
-#yamldoc: installation                   1. marker
-#yamldoc: weight=10
+# yamldoc: installation                   1. marker
+# yamldoc: weight=10
 # The control plane is bootstrapped first. Workers  2. body
 # join it later using the token below.
 bootstrapToken: abc123                             3. attached YAML
@@ -115,13 +120,13 @@ bootstrapToken: abc123                             3. attached YAML
 
 - **Body**: every comment line after the marker that is neither a marker line nor a placeholder, up to the first content line. Each line loses its leading `#` and one space. Lines join into paragraphs, and a blank line ends a paragraph.
 - **Attached YAML**: starts at the first content line after the body. It ends where the comment lines directly above the next block's marker begin, or at the end of the document. A marker inside the YAML below therefore ends the YAML of the block above, which keeps the inner marker out of the outer block's code sample. The YAML is shown with its leading indentation removed, so a block above `spec:` shows `spec:` at the left edge.
-- **Placeholder**: a marker line with no text inside a body renders the attached YAML at that spot instead of after the body, so the YAML can sit between paragraphs. It chooses only where the YAML is rendered: it never moves YAML in the source, and section and page order stay with the weights. A second placeholder in a block is an error.
+- **Placeholder**: a marker line reading exactly `# yamldoc: placeholder`, on its own line inside a body, renders the attached YAML at that spot instead of after the body, so the YAML can sit between paragraphs. It chooses only where the YAML is rendered: it never moves YAML in the source, and section and page order stay with the weights. The word is reserved and cannot name a block, and a second placeholder in a block is an error.
 - **No YAML**: a block whose document ends before any content line has no attached YAML. `noyaml` leaves the YAML out on purpose.
-- **Ranges**: `begin` attaches everything up to the matching `#yamldoc: end`, for ranges that are not one YAML node, such as two items in a list.
+- **Ranges**: `begin` attaches everything up to the matching `# yamldoc: end`, for ranges that are not one YAML node, such as two items in a list.
 
 ### Namespaces and headings
 
-- The full namespace of a block is the document namespace plus the block's name.
+- A block's name is relative to the document's namespace, so the full namespace of a block is the document namespace plus the name. A name that already starts with the document's namespace is fully qualified instead: `architecture.apps.cilium` under the namespace `architecture.apps` is `architecture.apps.cilium`, not `architecture.apps.architecture.apps.cilium`. Both spellings resolve the same way, and the linter warns on the relative one so the formatter can replace it with the fully qualified spelling (M5, M6).
 - The page is the longest prefix of the full namespace that has a page file. The remaining segments are the section path.
 - The first segment under the page renders as a level 2 heading. Each further segment nests one level deeper, capped at level 6 with a warning.
 - A section title is its last segment with `-` and `_` replaced by spaces and every word capitalized (`stuck-namespaces` becomes `Stuck Namespaces`, `worker_cert` becomes `Worker Cert`). `title=` overrides it.
@@ -183,6 +188,9 @@ default_weight = 100   # weight of sections that do not set one
 
 [syntax]
 marker = "yamldoc"
+
+[format]
+line_length = 80   # marker lines over this are split between entries; an option is never split
 ```
 
 `--config` points at a different file. `--source`, `--input` and `--output` override the `[paths]` table, so M1 works before the config loader exists.
@@ -194,6 +202,8 @@ yamldoc build     Generate once. This is the default when no subcommand is given
 yamldoc check     Report diagnostics and write nothing. For CI.
 yamldoc watch     Rebuild when sources, pages or the config change.
 yamldoc stub      Offer to create stub pages for unresolved namespaces.
+yamldoc lint      Report comment problems: spelling, malformed markers, implicit names, overlong lines.
+yamldoc fmt       Rewrite marker lines to the canonical spelling and fully qualified names.
 yamldoc version
 ```
 
@@ -230,7 +240,9 @@ config ──┘
 | `internal/render` | Markdown output for sections, blocks and tags |
 | `internal/pages` | Reads page files and templates |
 | `internal/tpl` | Go template execution for `.tpl.md` (M4) |
-| `internal/watch` | File watching and rebuild loop (M5) |
+| `internal/lint` | Comment lint rules over the scanner's output (M5) |
+| `internal/fmt` | Marker-line rewrites: spelling, names, wrapping (M6) |
+| `internal/watch` | File watching and rebuild loop (M7) |
 | `internal/e2e` | Golden tree tests |
 
 The pipeline reads through `io/fs` and writes through a small output interface. Tests run it on in-memory filesystems and the CLI plugs in the real one.
@@ -322,7 +334,7 @@ Exit: a golden test turns the README's example YAML and a stub page into the REA
 - [ ] Multi-document files: a marker above a later `---`, the file-level default, and the error for a document with no namespace
 - [ ] Line-end tags: key paths through `internal/yamlx`, rendering, placement by section
 - [ ] `begin` ranges and `noyaml`
-- [ ] The placeholder: a marker line with no text renders the attached YAML at that point in the body
+- [ ] The placeholder: `# yamldoc: placeholder` renders the attached YAML at that point in the body
 - [ ] The config file, several sources with globs, excludes
 - [ ] `yamldoc check`, and a diagnostic for invalid YAML
 
@@ -346,14 +358,29 @@ Exit: the homelab docs build with no errors, and the Zensical nav reads in the i
 
 Exit: a templated page places its sections in a custom order, and a stub page moved to `.tpl.md` with the default layout produces the same output.
 
-### M5: Watch mode (S)
+### M5: Linter (M)
+
+- [ ] `yamldoc lint`: a warning for `#yamldoc:` without the space, an error for a `yamldoc` comment with no colon (`build` and `check` only — `watch`, M7, keeps it a warning so half-typed lines do not fail the loop), a warning for an implicit name that resolves, and a warning for a marker line over `line_length`
+- [ ] Every diagnostic carries the position and, where there is one, the fix that `yamldoc fmt` would apply
+
+Exit: `lint` on a fixture tree reports each rule with its position and exits 1 only when something is an error.
+
+### M6: Formatter (M)
+
+- [ ] `yamldoc fmt`: adds the missing space and colon, replaces implicit names with fully qualified ones, and splits marker lines over `line_length` (default 80) between entries. An option is never split, so a long `title="..."` stays whole even when the line stays over the limit
+- [ ] Only marker lines are rewritten. YAML, bodies and pages are untouched
+- [ ] Idempotent: formatting formatted output changes nothing
+
+Exit: the M5 fixtures come out of `fmt` with only the warnings `fmt` cannot fix, and a second `fmt` run is a no-op.
+
+### M7: Watch mode (S)
 
 - [ ] `yamldoc watch`: watch sources, pages and the config. Debounce events, then run a full rebuild, because a homelab-sized tree builds in milliseconds
 - [ ] Keep watching after errors. Write only changed files, by rename
 
 Exit: a saved comment shows up in the output within a second, and Zensical picks up the change.
 
-### M6: Snippets, tables and safety rails (M)
+### M8: Snippets, tables and safety rails (M)
 
 - [ ] Named snippets in the config (`note`, `warning` and so on), with a built-in set for Zensical and Material for MkDocs, usable in templates. The syntax for calling one from a comment body is designed here
 - [ ] `table`: a mapping renders its children as a table, using each child's line comment as the description
@@ -361,7 +388,7 @@ Exit: a saved comment shows up in the output within a second, and Zensical picks
 
 The last item matters because the docs may be published while the YAML describes a real cluster.
 
-### M7: Docusaurus output (research first)
+### M9: Docusaurus output (research first)
 
 Zensical and Docusaurus differ in front matter (`sidebar_position` and `sidebar_label`), in admonitions, and possibly in sidebars. This starts with a short investigation and a second output profile.
 
