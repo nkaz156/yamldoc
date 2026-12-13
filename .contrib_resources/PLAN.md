@@ -23,6 +23,7 @@ The output directory is a Zensical `docs_dir` (by default `docs`). Pages keep th
 | Language | Go | Local toolchain is Go 1.27.4. Module path `github.com/nkaz156/yamldoc`, binary `yamldoc`. |
 | Nav | Weights in page headers, no nav file | The output folder structure mirrors the input folder structure. Ordering needs `[project.plugins.mkdocs-nav-weight]` in `zensical.toml`. |
 | Plan location | `.contrib_resources/PLAN.md` | This file, out of the repo root so per-milestone subplans can live beside it. |
+| Build environment | Local Go for now, a StageX `pallet-go` image for CI and releases eventually | The pallet is digest-pinned, reproducible and fully bootstrapped, which matches the project's own determinism goal. Three rules keep the move a Containerfile change: the `go` directive in `go.mod` stays at or below the pallet's Go (1.27.4 in 2026-12, matching the local toolchain), dependencies stay pure Go, `go.sum` is committed. The move lands with the release work in M3; detail in [M0-skeleton-and-spikes.md](M0-skeleton-and-spikes.md). |
 
 ### Comment syntax decisions
 
@@ -310,6 +311,8 @@ v4 is new, so it is confined to `internal/yamlx`. Switching to v3 or to `goccy/g
 Each milestone ends with something that runs. Sizes are relative: S, M or L.
 
 ### M0: Skeleton and spikes (S)
+
+Planned in [M0-skeleton-and-spikes.md](M0-skeleton-and-spikes.md).
 
 - [ ] `go.mod`, `cmd/yamldoc` with `version`, `.gitignore`, CI (gofmt, `go vet`, `go test -race`, build), Renovate
 - [ ] `internal/diag`
