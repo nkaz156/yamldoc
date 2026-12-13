@@ -1,5 +1,5 @@
 # YamlDoc
-This is a CLI tool to generate markdown documentation from YAML files. I'm writing it because currently nothing like this exists, and I want a way to document my kubernetes homelab. It's roughly inspired by doxygen and tailored to output zensical or docusaurus ready markdown (docusaurus compatibility is a roadmap item). The implementation plan is in [PLAN.md](PLAN.md).
+This is a CLI tool to generate markdown documentation from YAML files. I'm writing it because currently nothing like this exists, and I want a way to document my kubernetes homelab. It's roughly inspired by doxygen and tailored to output zensical or docusaurus ready markdown (docusaurus compatibility is a roadmap item). The implementation plan is in [PLAN.md](.contrib_resources/PLAN.md).
 
 ## Why?
 Good software documentation is great, and writing it is one of my favorite ways to learn about what I'm doing. If I can clearly explain why I'm doing something and how I'm doing it, it has a place in my code; if not, I need to learn more about it. In making the decision to build my homelab on K8s, and Talos specifically, I chose declarative solutions wherever I could, but I couldn't find a way to do this for documentation.
