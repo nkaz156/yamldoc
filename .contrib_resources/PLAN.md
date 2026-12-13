@@ -345,6 +345,8 @@ Exit: one golden test per feature. `check` fails on every error class.
 
 ### M3: Page management and dogfooding (M)
 
+Planned in [M3-page-management-dogfooding.md](M3-page-management-dogfooding.md).
+
 - [ ] `yamldoc stub`
 - [ ] Stale output reporting and `--clean`
 - [ ] `--dry-run` and a drift check for CI

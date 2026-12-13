@@ -2,7 +2,7 @@
 TLDR: AI is fine, vibecoding is not
 
 ## Code
-Well-written code is welcome, whether human or machine generated. In either case, you must understand and be able to defend every line in the diff.
+Well-written code is welcome, whether human created or machine generated. In either case, you must understand and be able to defend every line in the diff.
 
 ## AI-generated Pull Requests
 Pull requests, issues, discussions, etc. must be human written. If it wasn't worth your time to write, it probably isn't worth the maintainers' time to read. This is a zero tolerance issue.
