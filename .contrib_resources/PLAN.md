@@ -22,7 +22,7 @@ The output directory is a Zensical `docs_dir` (by default `docs`). Pages keep th
 | --- | --- | --- |
 | Language | Go | Local toolchain is Go 1.27.4. Module path `github.com/nkaz156/yamldoc`, binary `yamldoc`. |
 | Nav | Weights in page headers, no nav file | The output folder structure mirrors the input folder structure. Ordering needs `[project.plugins.mkdocs-nav-weight]` in `zensical.toml`. |
-| Plan location | `PLAN.md` at the repo root | This file. |
+| Plan location | `.contrib_resources/PLAN.md` | This file, out of the repo root so per-milestone subplans can live beside it. |
 
 ### Comment syntax decisions
 
