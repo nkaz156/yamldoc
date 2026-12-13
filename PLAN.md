@@ -24,18 +24,22 @@ The output directory is a Zensical `docs_dir` (by default `docs`). Pages keep th
 | Nav | Weights in page headers, no nav file | The output folder structure mirrors the input folder structure. Ordering needs `[project.plugins.mkdocs-nav-weight]` in `zensical.toml`. |
 | Plan location | `PLAN.md` at the repo root | This file. |
 
-### The README's open choices
+### The README's comment syntax decisions
 
-| Open choice | Decision | Why |
+The README's *Decisions* table settles these six choices. This table keeps the reasons, which the README leaves out.
+
+| Choice | Decision | Why |
 | --- | --- | --- |
 | Marker spelling | Keep `#yamldoc: ` and allow a different marker name in the config file | A namespaced marker cannot collide with ordinary comments. The config option leaves room to change the spelling later without a second syntax. |
-| Included YAML by default | Include the attached YAML unless the marker says `noyaml` | Same leaning as the README, and showing the lines being described is the common case. |
+| Included YAML by default | Include the attached YAML unless the marker says `noyaml` | Showing the lines being described is the common case. |
 | Headings inside a body | Not allowed. It is an error that points at section names | Every heading then comes from a namespace, so the page outline, the anchors and the namespaces agree. A deeper heading is a longer name, such as `installation.nodes`. |
 | Blank lines | Allowed inside a body | A blank line is the natural paragraph break. If a blank line ended the block, a blank line between the body and the YAML would silently drop the YAML from the docs. |
 | Where a line-end tag's text goes | Into the section of the most recent block in the same document. With no earlier block, into an untitled group at the top of the page's generated content | A tag stays next to the block that describes the code around it. |
 | How comments are read | Both. A YAML-aware line scanner finds the markers. The YAML parser validates the file and supplies key paths | Parser comment attachment is a guess (go-yaml only attaches a comment to a node when no blank line separates them) and gives start positions only. The scanner answers the line-level questions. The parser answers the structure questions. |
 
-### Everything else the README marks Open
+### Everything else the README has decided
+
+The README settles every topic here except the Zed plugin, which it still lists as an open idea.
 
 | Topic | Decision |
 | --- | --- |
